@@ -469,18 +469,6 @@ class _HelpCard extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: 4),
-          Text(
-            'On Android, YouTube, SoundCloud, Bandcamp and other page links are '
-            'converted on the phone itself — no server needed. On iOS, or if the '
-            'on-device engine cannot run, add a resolver server in Settings '
-            'instead (see server/README.md).',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 8),
           Text(
             'Only download music you have the rights to.',
             style: theme.textTheme.labelSmall?.copyWith(
