@@ -3,14 +3,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// User settings, persisted with SharedPreferences.
 class AppSettings extends ChangeNotifier {
-  AppSettings._(this._prefs, this._resolverUrl, this._apiToken);
+  AppSettings._(
+    this._prefs,
+    this._resolverUrl,
+    this._apiToken,
+    this._spotifyClientId,
+    this._spotifyClientSecret,
+  );
 
   static const String _resolverUrlKey = 'resolver_url';
   static const String _apiTokenKey = 'api_token';
+  static const String _spotifyClientIdKey = 'spotify_client_id';
+  static const String _spotifyClientSecretKey = 'spotify_client_secret';
 
   final SharedPreferences _prefs;
   String _resolverUrl;
   String _apiToken;
+  String _spotifyClientId;
+  String _spotifyClientSecret;
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -18,6 +28,8 @@ class AppSettings extends ChangeNotifier {
       prefs,
       prefs.getString(_resolverUrlKey) ?? '',
       prefs.getString(_apiTokenKey) ?? '',
+      prefs.getString(_spotifyClientIdKey) ?? '',
+      prefs.getString(_spotifyClientSecretKey) ?? '',
     );
   }
 
@@ -25,6 +37,16 @@ class AppSettings extends ChangeNotifier {
   String get resolverUrl => _resolverUrl;
 
   String get apiToken => _apiToken;
+
+  /// Spotify developer app credentials, used to list playlist tracks.
+  String get spotifyClientId => _spotifyClientId;
+
+  String get spotifyClientSecret => _spotifyClientSecret;
+
+  /// True when both halves of a Spotify credential pair are present.
+  bool get hasSpotifyCredentials =>
+      _spotifyClientId.trim().isNotEmpty &&
+      _spotifyClientSecret.trim().isNotEmpty;
 
   bool get isConfigured => baseUrl.isNotEmpty;
 
@@ -52,11 +74,17 @@ class AppSettings extends ChangeNotifier {
   Future<void> update({
     required String resolverUrl,
     required String apiToken,
+    required String spotifyClientId,
+    required String spotifyClientSecret,
   }) async {
     _resolverUrl = resolverUrl.trim();
     _apiToken = apiToken.trim();
+    _spotifyClientId = spotifyClientId.trim();
+    _spotifyClientSecret = spotifyClientSecret.trim();
     await _prefs.setString(_resolverUrlKey, _resolverUrl);
     await _prefs.setString(_apiTokenKey, _apiToken);
+    await _prefs.setString(_spotifyClientIdKey, _spotifyClientId);
+    await _prefs.setString(_spotifyClientSecretKey, _spotifyClientSecret);
     notifyListeners();
   }
 }

@@ -62,7 +62,10 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final result = await _resolver.resolve(_urlController.text, widget.settings);
+      final result = await _resolver.resolve(
+        _urlController.text,
+        widget.settings,
+      );
       if (!mounted) return;
       setState(() {
         _result = result;
@@ -119,10 +122,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(
-          settings: widget.settings,
-          native: widget.native,
-        ),
+        builder: (_) =>
+            SettingsScreen(settings: widget.settings, native: widget.native),
       ),
     );
     if (mounted) setState(() {});
@@ -172,10 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 20),
                 ..._buildQueue(context),
               ],
-              if (showHelp) ...[
-                const SizedBox(height: 24),
-                const _HelpCard(),
-              ],
+              if (showHelp) ...[const SizedBox(height: 24), const _HelpCard()],
             ],
           );
         },
@@ -191,10 +189,14 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Paste a song or playlist link', style: theme.textTheme.titleMedium),
+            Text(
+              'Paste a song or playlist link',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 4),
             Text(
-              'We will fetch the tracks and save them to your phone as MP3.',
+              'We will fetch the tracks and save them to your phone as MP3. '
+              'Spotify links are matched to the same song on YouTube.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -320,8 +322,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _selected.isEmpty
                 ? 'Select tracks to download'
                 : _selected.length == 1
-                    ? 'Download 1 track'
-                    : 'Download ${_selected.length} tracks',
+                ? 'Download 1 track'
+                : 'Download ${_selected.length} tracks',
           ),
         ),
       ),
@@ -422,7 +424,8 @@ class _HelpCard extends StatelessWidget {
     final theme = Theme.of(context);
     const steps = [
       'Paste a link to a song, playlist or direct audio file.',
-      'Tap Fetch tracks to see what is behind it.',
+      'Tap Fetch tracks to see what is behind it. Spotify track and playlist '
+          'links are matched to YouTube audio.',
       'Pick the tracks and tap Download — they are saved as MP3 on your phone.',
     ];
 

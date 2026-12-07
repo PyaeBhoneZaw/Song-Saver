@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -5,7 +7,6 @@ import '../services/app_settings.dart';
 import '../services/native_engine.dart';
 import '../services/update_service.dart';
 import '../widgets/update_dialog.dart';
-
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -22,13 +23,24 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final TextEditingController _urlController =
-      TextEditingController(text: widget.settings.resolverUrl);
-  late final TextEditingController _tokenController =
-      TextEditingController(text: widget.settings.apiToken);
+  late final TextEditingController _urlController = TextEditingController(
+    text: widget.settings.resolverUrl,
+  );
+  late final TextEditingController _tokenController = TextEditingController(
+    text: widget.settings.apiToken,
+  );
+  late final TextEditingController _spotifyIdController = TextEditingController(
+    text: widget.settings.spotifyClientId,
+  );
+  late final TextEditingController _spotifySecretController =
+      TextEditingController(text: widget.settings.spotifyClientSecret);
 
   bool _testing = false;
   String? _message;
+
+  bool _testingSpotify = false;
+  bool _obscureSpotifySecret = true;
+  String? _spotifyMessage;
 
   bool _engineBusy = false;
   late bool _engineReady = widget.native.isReady;
@@ -39,6 +51,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _urlController.dispose();
     _tokenController.dispose();
+    _spotifyIdController.dispose();
+    _spotifySecretController.dispose();
     super.dispose();
   }
 
@@ -67,8 +81,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _engineMessage = ready
           ? null
           : widget.native.isSupported
-              ? 'Not available: ${widget.native.lastError ?? 'unknown error'}'
-              : 'The on-device engine is bundled with the Android app only.';
+          ? 'Not available: ${widget.native.lastError ?? 'unknown error'}'
+          : 'The on-device engine is bundled with the Android app only.';
     });
   }
 
@@ -133,6 +147,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _testSpotify() async {
+    final clientId = _spotifyIdController.text.trim();
+    final secret = _spotifySecretController.text.trim();
+    if (clientId.isEmpty || secret.isEmpty) {
+      setState(
+        () =>
+            _spotifyMessage = 'Enter both the Client ID and the Client Secret.',
+      );
+      return;
+    }
+
+    setState(() {
+      _testingSpotify = true;
+      _spotifyMessage = null;
+    });
+
+    try {
+      final auth = base64Encode(utf8.encode('$clientId:$secret'));
+      final response = await Dio().post<dynamic>(
+        'https://accounts.spotify.com/api/token',
+        data: {'grant_type': 'client_credentials'},
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {'Authorization': 'Basic $auth'},
+          validateStatus: (_) => true,
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      );
+      if (!mounted) return;
+      if (response.statusCode == 200 &&
+          response.data is Map &&
+          response.data['access_token'] != null) {
+        setState(() => _spotifyMessage = 'Spotify credentials work.');
+      } else if (response.statusCode == 400 || response.statusCode == 401) {
+        setState(() => _spotifyMessage = 'Spotify rejected these credentials.');
+      } else {
+        setState(
+          () =>
+              _spotifyMessage = 'Spotify answered HTTP ${response.statusCode}.',
+        );
+      }
+    } on DioException {
+      if (!mounted) return;
+      setState(() => _spotifyMessage = 'Could not reach Spotify.');
+    } finally {
+      if (mounted) setState(() => _testingSpotify = false);
+    }
+  }
+
   Future<void> _handleCheckUpdate() async {
     if (_isCheckingUpdate) return;
     setState(() => _isCheckingUpdate = true);
@@ -144,9 +207,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (updateInfo != null && updateInfo.hasUpdate) {
         await UpdateDialog.show(context, updateInfo);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('SongSaver is up to date')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('SongSaver is up to date')));
       }
     } catch (e) {
       if (!mounted) return;
@@ -167,9 +229,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
+    final spotifyId = _spotifyIdController.text.trim();
+    final spotifySecret = _spotifySecretController.text.trim();
+    if (spotifyId.isEmpty != spotifySecret.isEmpty) {
+      setState(
+        () => _spotifyMessage =
+            'Enter both Spotify credentials, or leave both empty.',
+      );
+      return;
+    }
+
     await widget.settings.update(
       resolverUrl: base,
       apiToken: _tokenController.text,
+      spotifyClientId: spotifyId,
+      spotifyClientSecret: spotifySecret,
     );
     if (!mounted) return;
     Navigator.of(context).pop();
@@ -263,6 +337,99 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          // --- Spotify section ---
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.music_note_rounded,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text('Spotify', style: theme.textTheme.titleSmall),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Spotify does not allow its DRM-protected audio to be '
+                    'downloaded. A Spotify track link is matched to the same '
+                    'song on YouTube, and that audio is saved as MP3. '
+                    'Playlists need a free Spotify app Client ID and Secret '
+                    '(developer.spotify.com/dashboard); they stay on this '
+                    'phone.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _spotifyIdController,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Client ID (optional)',
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _spotifySecretController,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    obscureText: _obscureSpotifySecret,
+                    decoration: InputDecoration(
+                      labelText: 'Client Secret (optional)',
+                      prefixIcon: const Icon(Icons.key_outlined),
+                      suffixIcon: IconButton(
+                        tooltip: _obscureSpotifySecret
+                            ? 'Show secret'
+                            : 'Hide secret',
+                        onPressed: () => setState(
+                          () => _obscureSpotifySecret = !_obscureSpotifySecret,
+                        ),
+                        icon: Icon(
+                          _obscureSpotifySecret
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _testingSpotify ? null : _testSpotify,
+                    icon: _testingSpotify
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_circle_outline_rounded),
+                    label: Text(
+                      _testingSpotify ? 'Testing…' : 'Test Spotify credentials',
+                    ),
+                  ),
+                  if (_spotifyMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _spotifyMessage!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
           // --- App updates section ---
           Card(
             child: Padding(
@@ -278,10 +445,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color: theme.colorScheme.primary,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        'App updates',
-                        style: theme.textTheme.titleSmall,
-                      ),
+                      Text('App updates', style: theme.textTheme.titleSmall),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -298,9 +462,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       Expanded(
                         child: Text(
-                          _isCheckingUpdate
-                              ? 'Checking…'
-                              : 'Check for updates',
+                          _isCheckingUpdate ? 'Checking…' : 'Check for updates',
                           style: theme.textTheme.bodySmall,
                         ),
                       ),
@@ -316,7 +478,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          Text('Resolver server (optional)', style: theme.textTheme.titleMedium),
+          Text(
+            'Resolver server (optional)',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 6),
           Text(
             'Used on iOS, or as a fallback when the on-device engine cannot '
@@ -336,7 +501,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: const InputDecoration(
               labelText: 'Server address',
               hintText: 'http://192.168.1.20:8000',
-              helperText: 'Leave empty if you only use the device or direct links.',
+              helperText:
+                  'Leave empty if you only use the device or direct links.',
               prefixIcon: Icon(Icons.dns_outlined),
             ),
           ),

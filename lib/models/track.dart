@@ -34,7 +34,8 @@ class Track {
   final String? pageUrl;
 
   /// The URL the downloader should use: an audio file for [TrackEngine.direct]
-  /// and [TrackEngine.server], the page URL for [TrackEngine.native].
+  /// and [TrackEngine.server], or a page URL (or `ytsearch1:` expression) for
+  /// [TrackEngine.native].
   final String downloadUrl;
 
   final TrackEngine engine;

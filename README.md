@@ -21,7 +21,8 @@ storage permission is refused.
 | Direct audio file (`.mp3`, `.m4a`, `.flac`, `.ogg`, `.wav`) | Downloaded on the phone. No server needed. |
 | YouTube / SoundCloud / Bandcamp / other page links (Android) | Converted on the phone by the bundled yt-dlp + ffmpeg engine. |
 | The same page links on iOS, or if the engine fails | Sent to the optional resolver server, which extracts and converts the audio with `yt-dlp`. |
-| Spotify, Apple Music, Deezer, Tidal | Rejected: those services are DRM protected. |
+| Spotify track or playlist (Android) | Spotify's public metadata gives the artist and title; the app searches YouTube for the same song and downloads the matching audio. Spotify's DRM audio itself is never downloaded. Playlists need a free Spotify Client ID/Secret in **Settings → Spotify** (or work through Spotify's public embed page when it is available). |
+| Apple Music, Deezer, Tidal, Amazon Music | Rejected: those services are DRM protected. |
 
 ### On-device engine (Android)
 
@@ -64,7 +65,8 @@ lib/
   models/track.dart         a single song
   screens/home_screen.dart  paste → fetch → select → download
   screens/settings_screen.dart  resolver address and connection test
-  services/resolver.dart    link → tracks (direct links handled locally)
+  services/resolver.dart    link → tracks (Spotify matching, direct links, engine/server)
+  services/spotify_link.dart  parses Spotify track and playlist URLs
   services/download_manager.dart  queue, progress, storage, retry
   services/native_engine.dart     Dart side of the Android yt-dlp channel
   services/app_settings.dart      persisted settings
@@ -85,7 +87,10 @@ MediaStore or the Storage Access Framework.
 
 - Only audio the resolver/yt-dlp can access is downloadable; logins, paid tiers
   and DRM are out of scope.
-- Playlists are capped at 100 entries by default (`MAX_TRACKS` on the server).
+- Spotify track links are matched to a YouTube search result. That match is
+  usually the official upload, but it is a different file from Spotify's.
+- Playlists (including Spotify playlists) are capped at 100 entries by default
+  (`MAX_TRACKS` on the server).
 - MP3 output needs `ffmpeg` on the resolver machine; without it the original
   m4a/webm is delivered.
 - Downloads are foreground only — there is no background service or notification
