@@ -60,16 +60,25 @@ class _Artwork extends StatelessWidget {
     final placeholder = Container(
       width: 44,
       height: 44,
-      color: theme.colorScheme.surfaceContainerHighest,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            theme.colorScheme.primary.withValues(alpha: 0.22),
+            theme.colorScheme.secondary.withValues(alpha: 0.18),
+          ],
+        ),
+      ),
       child: Icon(
         Icons.music_note_rounded,
         size: 22,
-        color: theme.colorScheme.onSurfaceVariant,
+        color: theme.colorScheme.primary,
       ),
     );
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       child: url == null
           ? placeholder
           : Image.network(

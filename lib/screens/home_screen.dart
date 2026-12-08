@@ -5,6 +5,8 @@ import '../services/app_settings.dart';
 import '../services/download_manager.dart';
 import '../services/native_engine.dart';
 import '../services/resolver.dart';
+import '../theme/app_theme.dart';
+import '../widgets/premium.dart';
 import '../widgets/queue_tile.dart';
 import '../widgets/track_tile.dart';
 import 'settings_screen.dart';
@@ -133,114 +135,171 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final manager = widget.manager;
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 20,
-        title: const Text(
-          'SongSaver',
-          style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: _openSettings,
-            icon: Badge(
-              isLabelVisible: !widget.settings.isConfigured,
-              smallSize: 8,
-              child: const Icon(Icons.settings_outlined),
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          const AppBackground(),
+          SafeArea(
+            bottom: false,
+            child: AnimatedBuilder(
+              animation: manager,
+              builder: (context, _) {
+                final showHelp = _result == null && manager.tasks.isEmpty;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    _buildHeader(context),
+                    const SizedBox(height: 26),
+                    _buildUrlCard(context),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      _ErrorCard(message: _error!),
+                    ],
+                    if (_result != null) ...[
+                      const SizedBox(height: 28),
+                      ..._buildResult(context),
+                    ],
+                    if (manager.tasks.isNotEmpty) ...[
+                      const SizedBox(height: 28),
+                      ..._buildQueue(context),
+                    ],
+                    if (showHelp) ...[
+                      const SizedBox(height: 28),
+                      const _HelpCard(),
+                    ],
+                  ],
+                );
+              },
             ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
-      body: AnimatedBuilder(
-        animation: manager,
-        builder: (context, _) {
-          final showHelp = _result == null && manager.tasks.isEmpty;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        const AppLogo(size: 48, radius: 15),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildUrlCard(context),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                _ErrorCard(message: _error!),
-              ],
-              if (_result != null) ...[
-                const SizedBox(height: 20),
-                ..._buildResult(context),
-              ],
-              if (manager.tasks.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                ..._buildQueue(context),
-              ],
-              if (showHelp) ...[const SizedBox(height: 24), const _HelpCard()],
+              Text(
+                'SongSaver',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 22,
+                  letterSpacing: -0.7,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                'Music to MP3 · on device',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5),
+              ),
             ],
-          );
-        },
-      ),
+          ),
+        ),
+        GlassIconButton(
+          icon: Icons.tune_rounded,
+          tooltip: 'Settings',
+          badge: !widget.settings.isConfigured,
+          onPressed: _openSettings,
+        ),
+      ],
     );
   }
 
   Widget _buildUrlCard(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Paste a song or playlist link',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'We will fetch the tracks and save them to your phone as MP3. '
-              'Spotify links are matched to the same song on YouTube.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    final scheme = theme.colorScheme;
+
+    return GlassCard(
+      highlighted: true,
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.18 : 0.10,
               ),
+              borderRadius: BorderRadius.circular(30),
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _urlController,
-              minLines: 1,
-              maxLines: 3,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              autocorrect: false,
-              enableSuggestions: false,
-              onSubmitted: (_) => _busy ? null : _resolve(),
-              decoration: InputDecoration(
-                hintText: 'https://…',
-                prefixIcon: const Icon(Icons.link_rounded),
-                suffixIcon: IconButton(
-                  tooltip: 'Paste from clipboard',
-                  onPressed: _busy ? null : _paste,
-                  icon: const Icon(Icons.content_paste_rounded),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _resolve,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                const SizedBox(width: 7),
+                Text(
+                  'NEW DOWNLOAD',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                    fontSize: 10,
+                    letterSpacing: 1.3,
+                  ),
                 ),
-                icon: _busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.travel_explore_rounded),
-                label: Text(_busy ? 'Fetching…' : 'Fetch tracks'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Turn any link\ninto music.',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontSize: 31,
+              height: 1.08,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Paste a song, playlist or audio link. We fetch the tracks and '
+            'save them to your phone as MP3.',
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _urlController,
+            minLines: 1,
+            maxLines: 3,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.go,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurface,
+            ),
+            onSubmitted: (_) => _busy ? null : _resolve(),
+            decoration: InputDecoration(
+              hintText: 'Paste a song or playlist link',
+              prefixIcon: Icon(Icons.link_rounded, color: scheme.primary),
+              suffixIcon: IconButton(
+                tooltip: 'Paste from clipboard',
+                onPressed: _busy ? null : _paste,
+                icon: const Icon(Icons.content_paste_rounded, size: 20),
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          GradientButton(
+            label: _busy ? 'Fetching tracks…' : 'Fetch tracks',
+            icon: Icons.auto_awesome_rounded,
+            busy: _busy,
+            onPressed: _busy ? null : _resolve,
+          ),
+        ],
       ),
     );
   }
@@ -252,46 +311,22 @@ class _HomeScreenState extends State<HomeScreen> {
     final allSelected = _selected.length == tracks.length;
 
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  result.isPlaylist ? 'PLAYLIST' : 'TRACK',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    letterSpacing: 1.2,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  result.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: () => setState(() {
-              if (allSelected) {
-                _selected.clear();
-              } else {
-                _selected.addAll(tracks.map((track) => track.id));
-              }
-            }),
-            child: Text(allSelected ? 'Clear' : 'Select all'),
-          ),
-        ],
+      SectionHeader(
+        eyebrow: result.isPlaylist ? 'Playlist' : 'Track',
+        title: result.title,
+        trailing: TextButton(
+          onPressed: () => setState(() {
+            if (allSelected) {
+              _selected.clear();
+            } else {
+              _selected.addAll(tracks.map((track) => track.id));
+            }
+          }),
+          child: Text(allSelected ? 'Clear' : 'Select all'),
+        ),
       ),
-      const SizedBox(height: 8),
-      Card(
-        clipBehavior: Clip.antiAlias,
+      GlassCard(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Column(
           children: [
             for (var i = 0; i < tracks.length; i++)
@@ -309,69 +344,75 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 12),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: _selected.isEmpty ? null : _downloadSelected,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-          ),
-          icon: const Icon(Icons.download_rounded),
-          label: Text(
-            _selected.isEmpty
-                ? 'Select tracks to download'
-                : _selected.length == 1
-                ? 'Download 1 track'
-                : 'Download ${_selected.length} tracks',
-          ),
-        ),
+      const SizedBox(height: 16),
+      GradientButton(
+        label: _selected.isEmpty
+            ? 'Select tracks to download'
+            : _selected.length == 1
+            ? 'Download 1 track'
+            : 'Download ${_selected.length} tracks',
+        icon: Icons.download_rounded,
+        onPressed: _selected.isEmpty ? null : _downloadSelected,
+      ),
+      const SizedBox(height: 10),
+      Text(
+        'Saved to the Download folder on your device.',
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
       ),
     ];
   }
 
   List<Widget> _buildQueue(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final manager = widget.manager;
     final tasks = manager.tasks;
     final finished = tasks.where((task) => task.isFinished).length;
 
     return [
-      Row(
-        children: [
-          Text('Downloads', style: theme.textTheme.titleMedium),
-          const SizedBox(width: 8),
-          Text(
-            '${tasks.length}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const Spacer(),
-          if (finished > 0)
-            TextButton(
-              onPressed: manager.clearFinished,
-              child: const Text('Clear finished'),
-            ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(
-            children: [
-              for (var i = 0; i < tasks.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                QueueTile(
-                  task: tasks[i],
-                  onCancel: () => manager.cancel(tasks[i].id),
-                  onRetry: () => manager.retry(tasks[i].id),
-                  onRemove: () => manager.remove(tasks[i].id),
+      SectionHeader(
+        eyebrow: 'Queue',
+        title: 'Downloads',
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(
+                '${tasks.length}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.primary,
+                  letterSpacing: 0.4,
                 ),
-              ],
+              ),
+            ),
+            if (finished > 0)
+              TextButton(
+                onPressed: manager.clearFinished,
+                child: const Text('Clear'),
+              ),
+          ],
+        ),
+      ),
+      GlassCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Column(
+          children: [
+            for (var i = 0; i < tasks.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              QueueTile(
+                task: tasks[i],
+                onCancel: () => manager.cancel(tasks[i].id),
+                onRetry: () => manager.retry(tasks[i].id),
+                onRemove: () => manager.remove(tasks[i].id),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     ];
@@ -386,27 +427,37 @@ class _ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(14),
+        color: scheme.errorContainer.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.3)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 20,
-            color: theme.colorScheme.onErrorContainer,
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: scheme.error.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.priority_high_rounded,
+              size: 18,
+              color: scheme.error,
+            ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               message,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
-                height: 1.4,
+                color: scheme.onErrorContainer,
+                height: 1.45,
               ),
             ),
           ),
@@ -429,44 +480,69 @@ class _HelpCard extends StatelessWidget {
       'Pick the tracks and tap Download — they are saved as MP3 on your phone.',
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return GlassCard(
+      padding: const EdgeInsets.all(22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('How it works', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  gradient: Brand.primaryGradient,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Brand.primary.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'How it works',
+                style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
           for (var i = 0; i < steps.length; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 14),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 22,
-                    height: 22,
+                    width: 23,
+                    height: 23,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
+                      color: theme.colorScheme.primary.withValues(alpha: 0.14),
                       shape: BoxShape.circle,
                     ),
                     child: Text(
                       '${i + 1}',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onPrimary,
-                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                        fontSize: 11,
+                        letterSpacing: 0,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       steps[i],
-                      style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                      style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
                     ),
                   ),
                 ],
@@ -475,7 +551,8 @@ class _HelpCard extends StatelessWidget {
           Text(
             'Only download music you have the rights to.',
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 10.5,
+              letterSpacing: 0.4,
             ),
           ),
         ],

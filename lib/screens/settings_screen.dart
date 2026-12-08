@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/app_settings.dart';
 import '../services/native_engine.dart';
 import '../services/update_service.dart';
+import '../widgets/premium.dart';
 import '../widgets/update_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -253,306 +254,337 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: const Text('Settings'),
+        backgroundColor: Colors.transparent,
+      ),
+      body: Stack(
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+          const AppBackground(),
+          ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              MediaQuery.paddingOf(context).top + kToolbarHeight + 8,
+              20,
+              40,
+            ),
+            children: [
+              GlassCard(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.memory_rounded,
-                        size: 18,
-                        color: theme.colorScheme.primary,
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.memory_rounded,
+                            size: 18,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'On-device engine',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(height: 8),
                       Text(
-                        'On-device engine',
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Converts YouTube, SoundCloud, Bandcamp and other page '
-                    'links to MP3 on the phone itself. Bundled with the Android '
-                    'app.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        _engineReady
-                            ? Icons.check_circle_rounded
-                            : Icons.info_outline_rounded,
-                        size: 16,
-                        color: _engineReady
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          _engineStatus,
-                          style: theme.textTheme.bodySmall,
+                        'Converts YouTube, SoundCloud, Bandcamp and other page '
+                        'links to MP3 on the phone itself. Bundled with the Android '
+                        'app.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.4,
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Icon(
+                            _engineReady
+                                ? Icons.check_circle_rounded
+                                : Icons.info_outline_rounded,
+                            size: 16,
+                            color: _engineReady
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _engineStatus,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_engineMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _engineMessage!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton(
+                            onPressed: _engineBusy ? null : _checkEngine,
+                            child: const Text('Check engine'),
+                          ),
+                          OutlinedButton(
+                            onPressed: _engineBusy ? null : _updateEngine,
+                            child: const Text('Update yt-dlp'),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
-                  if (_engineMessage != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _engineMessage!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                ),
+              ),
+              // --- Spotify section ---
+              GlassCard(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.music_note_rounded,
+                            size: 18,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text('Spotify', style: theme.textTheme.titleSmall),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Spotify does not allow its DRM-protected audio to be '
+                        'downloaded. A Spotify track link is matched to the same '
+                        'song on YouTube, and that audio is saved as MP3. '
+                        'Playlists need a free Spotify app Client ID and Secret '
+                        '(developer.spotify.com/dashboard); they stay on this '
+                        'phone.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _spotifyIdController,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Client ID (optional)',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _spotifySecretController,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        obscureText: _obscureSpotifySecret,
+                        decoration: InputDecoration(
+                          labelText: 'Client Secret (optional)',
+                          prefixIcon: const Icon(Icons.key_outlined),
+                          suffixIcon: IconButton(
+                            tooltip: _obscureSpotifySecret
+                                ? 'Show secret'
+                                : 'Hide secret',
+                            onPressed: () => setState(
+                              () => _obscureSpotifySecret =
+                                  !_obscureSpotifySecret,
+                            ),
+                            icon: Icon(
+                              _obscureSpotifySecret
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _testingSpotify ? null : _testSpotify,
+                        icon: _testingSpotify
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle_outline_rounded),
+                        label: Text(
+                          _testingSpotify
+                              ? 'Testing…'
+                              : 'Test Spotify credentials',
+                        ),
+                      ),
+                      if (_spotifyMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _spotifyMessage!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              // --- App updates section ---
+              GlassCard(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.system_update_rounded,
+                            size: 18,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'App updates',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(
+                            _isCheckingUpdate
+                                ? Icons.refresh_rounded
+                                : Icons.chevron_right_rounded,
+                            size: 16,
+                            color: _isCheckingUpdate
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          Expanded(
+                            child: Text(
+                              _isCheckingUpdate
+                                  ? 'Checking…'
+                                  : 'Check for updates',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
                       OutlinedButton(
-                        onPressed: _engineBusy ? null : _checkEngine,
-                        child: const Text('Check engine'),
-                      ),
-                      OutlinedButton(
-                        onPressed: _engineBusy ? null : _updateEngine,
-                        child: const Text('Update yt-dlp'),
+                        onPressed: _isCheckingUpdate
+                            ? null
+                            : _handleCheckUpdate,
+                        child: Text(_isCheckingUpdate ? 'Checking…' : 'Check'),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-          // --- Spotify section ---
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.music_note_rounded,
-                        size: 18,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text('Spotify', style: theme.textTheme.titleSmall),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Spotify does not allow its DRM-protected audio to be '
-                    'downloaded. A Spotify track link is matched to the same '
-                    'song on YouTube, and that audio is saved as MP3. '
-                    'Playlists need a free Spotify app Client ID and Secret '
-                    '(developer.spotify.com/dashboard); they stay on this '
-                    'phone.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _spotifyIdController,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Client ID (optional)',
-                      prefixIcon: Icon(Icons.badge_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _spotifySecretController,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    obscureText: _obscureSpotifySecret,
-                    decoration: InputDecoration(
-                      labelText: 'Client Secret (optional)',
-                      prefixIcon: const Icon(Icons.key_outlined),
-                      suffixIcon: IconButton(
-                        tooltip: _obscureSpotifySecret
-                            ? 'Show secret'
-                            : 'Hide secret',
-                        onPressed: () => setState(
-                          () => _obscureSpotifySecret = !_obscureSpotifySecret,
-                        ),
-                        icon: Icon(
-                          _obscureSpotifySecret
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _testingSpotify ? null : _testSpotify,
-                    icon: _testingSpotify
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.check_circle_outline_rounded),
-                    label: Text(
-                      _testingSpotify ? 'Testing…' : 'Test Spotify credentials',
-                    ),
-                  ),
-                  if (_spotifyMessage != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _spotifyMessage!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ],
+              const SizedBox(height: 24),
+              Text(
+                'Resolver server (optional)',
+                style: theme.textTheme.titleMedium,
               ),
-            ),
-          ),
-          // --- App updates section ---
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.system_update_rounded,
-                        size: 18,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text('App updates', style: theme.textTheme.titleSmall),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        _isCheckingUpdate
-                            ? Icons.refresh_rounded
-                            : Icons.chevron_right_rounded,
-                        size: 16,
-                        color: _isCheckingUpdate
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                      Expanded(
-                        child: Text(
-                          _isCheckingUpdate ? 'Checking…' : 'Check for updates',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: _isCheckingUpdate ? null : _handleCheckUpdate,
-                    child: Text(_isCheckingUpdate ? 'Checking…' : 'Check'),
-                  ),
-                ],
+              const SizedBox(height: 6),
+              Text(
+                'Used on iOS, or as a fallback when the on-device engine cannot '
+                'handle a link. Start it from the server folder of this project and '
+                'point the app at it.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Resolver server (optional)',
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Used on iOS, or as a fallback when the on-device engine cannot '
-            'handle a link. Start it from the server folder of this project and '
-            'point the app at it.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _urlController,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Server address',
-              hintText: 'http://192.168.1.20:8000',
-              helperText:
-                  'Leave empty if you only use the device or direct links.',
-              prefixIcon: Icon(Icons.dns_outlined),
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _tokenController,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'API token (optional)',
-              helperText: 'Must match API_TOKEN on the server, when set.',
-              prefixIcon: Icon(Icons.key_outlined),
-            ),
-          ),
-          const SizedBox(height: 20),
-          OutlinedButton.icon(
-            onPressed: _testing ? null : _testConnection,
-            icon: _testing
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.wifi_tethering_rounded),
-            label: Text(_testing ? 'Testing…' : 'Test connection'),
-          ),
-          if (_message != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              _message!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.4,
+              const SizedBox(height: 16),
+              TextField(
+                controller: _urlController,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Server address',
+                  hintText: 'http://192.168.1.20:8000',
+                  helperText:
+                      'Leave empty if you only use the device or direct links.',
+                  prefixIcon: Icon(Icons.dns_outlined),
+                ),
               ),
-            ),
-          ],
-          const SizedBox(height: 28),
-          FilledButton(
-            onPressed: _save,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            child: const Text('Save'),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Only download music you have the rights to.',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _tokenController,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'API token (optional)',
+                  helperText: 'Must match API_TOKEN on the server, when set.',
+                  prefixIcon: Icon(Icons.key_outlined),
+                ),
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                onPressed: _testing ? null : _testConnection,
+                icon: _testing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.wifi_tethering_rounded),
+                label: Text(_testing ? 'Testing…' : 'Test connection'),
+              ),
+              if (_message != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _message!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 28),
+              GradientButton(
+                label: 'Save settings',
+                icon: Icons.check_rounded,
+                onPressed: _save,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Only download music you have the rights to.',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ],
       ),
